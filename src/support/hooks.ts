@@ -1,3 +1,4 @@
+
 import {
   After,
   Before,
@@ -12,6 +13,8 @@ import { randomUUID } from "node:crypto";
 
 import { config } from "./config";
 import type { AutomationWorld } from "./world";
+
+import { FailureAnalyzer } from "../ai/FailureAnalyzer";
 
 setDefaultTimeout(30_000);
 
@@ -52,7 +55,54 @@ After(async function (this: AutomationWorld, scenario) {
 
   try {
 
-    // Screenshot only when scenario fails
+    // STEP 1: AI failure analysis
+    if (failed) {
+      try {
+        console.log("\nStarting AI failure analysis...");
+
+        const analyzer = new FailureAnalyzer();
+
+        const errorMessage =
+          scenario.result?.message ??
+          "No error message was provided by Cucumber.";
+
+        const analysis = await analyzer.analyze({
+          scenarioName: scenario.pickle.name,
+          errorMessage,
+          stackTrace: errorMessage
+        });
+
+        console.log("\nAI Failure Analysis:");
+        console.log(JSON.stringify(analysis, null, 2));
+
+        // Attach AI analysis to Cucumber report
+        await this.attach(
+          JSON.stringify(analysis, null, 2),
+          "application/json"
+        );
+
+        console.log("\nAI analysis attached to Cucumber report.");
+
+      } catch (error) {
+        const analysisError =
+          error instanceof Error
+            ? error.message
+            : String(error);
+
+        console.error(
+          "AI failure analysis could not be completed:",
+          analysisError
+        );
+
+        // Preserve the original test failure
+        await this.attach(
+          `AI failure analysis unavailable: ${analysisError}`,
+          "text/plain"
+        );
+      }
+    }
+
+    // STEP 2: Screenshot only when scenario fails
     if (failed && this.page) {
 
       await mkdir(
@@ -73,7 +123,7 @@ After(async function (this: AutomationWorld, scenario) {
       await this.attach(screenshot, "image/png");
     }
 
-    // Save trace only when scenario fails
+    // STEP 3: Save trace only when scenario fails
     if (this.context) {
 
       if (failed) {
@@ -106,6 +156,7 @@ After(async function (this: AutomationWorld, scenario) {
 
   } finally {
 
+    // STEP 4: Always clean up browser resources
     await this.context?.close();
     await this.browser?.close();
 
