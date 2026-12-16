@@ -55,52 +55,55 @@ After(async function (this: AutomationWorld, scenario) {
 
   try {
 
-    // STEP 1: AI failure analysis
-    if (failed) {
-      try {
-        console.log("\nStarting AI failure analysis...");
+    
+// STEP 1: AI failure analysis
+if (failed) {
+  try {
+    console.log("\nStarting AI failure analysis...");
 
-        const analyzer = new FailureAnalyzer();
+    // Factory selects the primary AI provider and configures fallback.
+    const analyzer = new FailureAnalyzer();
 
-        const errorMessage =
-          scenario.result?.message ??
-          "No error message was provided by Cucumber.";
+    const errorMessage =
+      scenario.result?.message ??
+      "No error message was provided by Cucumber.";
 
-        const analysis = await analyzer.analyze({
-          scenarioName: scenario.pickle.name,
-          errorMessage,
-          stackTrace: errorMessage
-        });
+    const analysis = await analyzer.analyze({
+      scenarioName: scenario.pickle.name,
+      errorMessage,
+      stackTrace: scenario.result?.message ?? "Not available"
+    });
 
-        console.log("\nAI Failure Analysis:");
-        console.log(JSON.stringify(analysis, null, 2));
+    console.log("\nAI Failure Analysis:");
+    console.log(JSON.stringify(analysis, null, 2));
 
-        // Attach AI analysis to Cucumber report
-        await this.attach(
-          JSON.stringify(analysis, null, 2),
-          "application/json"
-        );
+    // Attach AI analysis to Cucumber report
+    await this.attach(
+      JSON.stringify(analysis, null, 2),
+      "application/json"
+    );
 
-        console.log("\nAI analysis attached to Cucumber report.");
+    console.log("\nAI analysis attached to Cucumber report.");
 
-      } catch (error) {
-        const analysisError =
-          error instanceof Error
-            ? error.message
-            : String(error);
+  } catch (error) {
+    const analysisError =
+      error instanceof Error
+        ? error.message
+        : String(error);
 
-        console.error(
-          "AI failure analysis could not be completed:",
-          analysisError
-        );
+    console.error(
+      "AI failure analysis could not be completed:",
+      analysisError
+    );
 
-        // Preserve the original test failure
-        await this.attach(
-          `AI failure analysis unavailable: ${analysisError}`,
-          "text/plain"
-        );
-      }
-    }
+    // Preserve the original test failure
+    await this.attach(
+      `AI failure analysis unavailable: ${analysisError}`,
+      "text/plain"
+    );
+  }
+}
+
 
     // STEP 2: Screenshot only when scenario fails
     if (failed && this.page) {
