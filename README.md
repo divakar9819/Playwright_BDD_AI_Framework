@@ -81,3 +81,9 @@ artifacts/                          failure screenshots
 - The initial failure artifact is a screenshot. Playwright trace collection can be added in Phase 2.
 - AI code modification is intentionally not enabled in Phase 1. Later phases should produce a patch in an isolated worktree, run checks, and require human approval before merge.
 - Never send secrets, customer data, or unredacted production screenshots to an LLM.
+
+## Framework Architecture
+![alt text](mermaid-diagram.png)
+
+## AI Provider Routing Architecture
+![alt text](<mermaid-diagram (2).png>)
