@@ -11,7 +11,8 @@
     "test:negative": "cucumber-js --tags @negative",
     "test:login": "cucumber-js --tags @login",
     "typecheck": "tsc --noEmit",
-    "clean": "tsx scripts/clean.ts"
+    "clean": "tsx scripts/clean.ts",
+    "verify:ai-routing": "tsx scripts/verify-ai-routing.ts"
   },
   "devDependencies": {
     "@cucumber/cucumber": "^11.3.0",

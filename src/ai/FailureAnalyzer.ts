@@ -1,5 +1,6 @@
 
-import { OllamaClient } from "./OllamaClient";
+import type { AIProvider } from "./AIProvider";
+import { createAIProvider } from "./AIProviderFactory";
 
 import type {
   FailureAnalysis,
@@ -22,17 +23,19 @@ const allowedFailureTypes: FailureType[] = [
 ];
 
 export class FailureAnalyzer {
-  private readonly ollama: OllamaClient;
+  private readonly provider: AIProvider;
 
-  constructor(ollama = new OllamaClient()) {
-    this.ollama = ollama;
+  constructor(provider?: AIProvider) {
+    this.provider = provider ?? createAIProvider();
   }
 
-  async analyze(failure: TestFailure): Promise<FailureAnalysis> {
+  async analyze(
+    failure: TestFailure
+  ): Promise<FailureAnalysis> {
     const prompt = `
 You are a senior SDET and Playwright automation debugging expert.
 
-Your task is to analyze the actual test failure and provide a specific diagnosis.
+Analyze the actual test failure and provide a specific diagnosis.
 
 SCENARIO:
 ${failure.scenarioName}
@@ -43,57 +46,53 @@ ${failure.errorMessage}
 STACK TRACE:
 ${failure.stackTrace ?? "Not available"}
 
-FAILURE CLASSIFICATION RULES:
+CLASSIFICATION RULES:
 
 1. ASSERTION_FAILURE:
-   Use when expected and actual values are different.
-   Example: Expected "Welcome, QA User!" but received "Welcome back!"
+Expected and actual values differ.
 
 2. LOCATOR_FAILURE:
-   Use when Playwright cannot find an element or a locator does not match.
+Playwright cannot find an element or locator.
 
 3. TIMEOUT:
-   Use when an operation exceeds its configured timeout.
+An operation exceeds its configured timeout.
 
 4. NETWORK_ERROR:
-   Use when a network request or connection fails.
+A network request or connection fails.
 
 5. APPLICATION_ERROR:
-   Use only when evidence explicitly indicates an application-side exception,
-   HTTP 5xx response, or internal server error.
+Use only when evidence indicates an application-side
+exception, HTTP 5xx response, or internal server error.
 
 6. UNKNOWN:
-   Use when there is insufficient evidence.
+Insufficient evidence.
 
-ROOT CAUSE INSTRUCTIONS:
-- Read the complete error message carefully.
-- Identify the actual difference between expected and actual values.
-- Explain what specifically caused the test to fail.
-- Never return a generic explanation if specific evidence is available.
+ROOT CAUSE:
+- Explain the actual cause using supplied evidence.
 - Never invent application errors.
+- Avoid generic explanations when specific evidence exists.
 
-SUGGESTED FIX INSTRUCTIONS:
-- Recommend a practical action based on the error.
-- For assertion failures, investigate whether the expected value,
-  actual application behavior, or test data is incorrect.
-- Do not recommend changing assertions simply to make tests pass.
-- Do not suggest changing locators unless locator evidence exists.
+SUGGESTED FIX:
+- Recommend a practical debugging action.
+- Do not suggest changing assertions or locators without evidence.
 
 CONFIDENCE:
-- Return a number between 0 and 100.
-- Use lower confidence when evidence is insufficient.
+Return a number between 0 and 100.
 
 Return ONLY valid JSON in this exact structure:
 
 {
   "failureType": "ASSERTION_FAILURE",
-  "rootCause": "Specific explanation based on the supplied error",
-  "suggestedFix": "Specific recommended debugging action",
+  "rootCause": "Specific explanation",
+  "suggestedFix": "Specific recommended action",
   "confidence": 95
 }
 `;
 
-    const response = await this.ollama.generate(prompt, "json");
+    const response = await this.provider.generate(
+      prompt,
+      "json"
+    );
 
     const analysis = JSON.parse(response) as FailureAnalysis;
 
@@ -102,7 +101,9 @@ Return ONLY valid JSON in this exact structure:
     return analysis;
   }
 
-  private validateAnalysis(analysis: FailureAnalysis): void {
+  private validateAnalysis(
+    analysis: FailureAnalysis
+  ): void {
     if (!analysis || typeof analysis !== "object") {
       throw new Error("AI returned an invalid analysis object.");
     }
